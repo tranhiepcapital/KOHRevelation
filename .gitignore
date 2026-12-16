@@ -1,0 +1,5 @@
+.du-lieu-cuc-bo/
+.wrangler/
+node_modules/
+.DS_Store
+*.log

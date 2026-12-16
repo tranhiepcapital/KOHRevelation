@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1625">
+<title>Koh Revelation — Khám phá không gian 3D</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c1625'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23f8dcb0' stroke-width='2' stroke-dasharray='2 5'/%3E%3Cpath fill='%23f8dcb0' d='M32 14c1.2 14 2 16 14 18-12 1.4-12.8 3.6-14 18-1.2-14.4-2-16.6-14-18 12-2 12.8-4 14-18z'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;color:#f5eee5;background:#0c1625}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+button,input{font:inherit;color:inherit}
+
+#veil{position:fixed;inset:0;display:grid;align-items:end;text-align:center;background:linear-gradient(180deg,#080d1b00 43%,#0b0c1d10 54%,#0e112361 74%,#040818de 100%);z-index:3;padding:0 20px max(3.4vh,env(safe-area-inset-bottom))}
+#veil[hidden],#hud[hidden],#touch[hidden]{display:none}
+button{border:1px solid #ebd1b27d;border-radius:1px;font-size:13px;cursor:pointer;background:#11162966;padding:10px 20px;transition:background .23s,color .23s,box-shadow .23s}
+button:hover,button:focus-visible{background:#eedcc7;color:#261e25;outline:1px solid #ffe2c4aa;outline-offset:3px}
+#begin{font-family:Georgia,"Times New Roman",serif;letter-spacing:.1em;padding:.8em 2.2em;color:#221e2c;background:linear-gradient(110deg,#ebd5b5,#fff7e5 46%,#eddbb9);box-shadow:0 0 35px #ffdf9c45;outline:1px solid #ffecc6a1;outline-offset:3px;font-size:clamp(14px,1.7vh,19px);font-weight:600}
+#begin:hover,#begin:focus-visible{background:#fff7e7;box-shadow:0 0 45px #ffdb8f80;outline-color:#fff7e7}
+#fullscreenMenu{position:fixed;right:max(22px,env(safe-area-inset-right));top:max(22px,env(safe-area-inset-top));background:#11193169;backdrop-filter:blur(8px);color:#fff6e1;letter-spacing:.04em;font-size:12px;padding:8px 13px;border-color:#fff3e48c}
+#fullscreenMenu:hover{background:#172335aa}
+#status:empty,#fatal:empty{display:none}
+#status{font-size:12px;color:#fff4e4de;margin:12px auto 0;line-height:1.6}
+#fatal{color:#ffbcba;max-width:26rem;margin:1rem auto;line-height:1.55;font-size:12px}
+
+#hud{position:fixed;inset:0;z-index:1;pointer-events:none;padding:24px clamp(15px,3vw,40px);display:flex;flex-direction:column;justify-content:space-between}
+#chapter{color:#ffebd5db;text-shadow:0 1px 6px #11132b,0 1px 3px #0b122a;font-size:11px;letter-spacing:.18em}
+#chapter strong{display:block;font-size:14px;letter-spacing:.16em;margin-top:6px;font-weight:500}
+#hint{align-self:center;margin-bottom:28px;color:#fff2d5;text-shadow:0 1px 7px #131326,0 1px 3px #131326;line-height:1.8;text-align:center;font-size:12px;letter-spacing:.08em;max-width:80vw;background:linear-gradient(90deg,transparent,#0c112989 24%,#0c112989 76%,transparent);padding:6px 3em 0}
+#meter{display:block;height:2px;margin-top:5px;background:#e5d3ce3b;border-radius:6px;overflow:hidden;opacity:0}
+#hud.tuning #meter{opacity:1}
+#fill{display:block;height:100%;background:#ffe1aa;box-shadow:0 0 12px #ffdda2;width:0%}
+#hint,#chapter{transition:opacity 1.1s}
+#hud.quiet #hint,#hud.quiet #chapter{opacity:0}
+
+#touch{position:fixed;inset:0;pointer-events:none;z-index:2}
+#touch .dpad{position:absolute;left:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,48px);gap:4px}
+#touch button{pointer-events:auto;touch-action:none;padding:0;height:48px;background:#2a2b4166}
+#touch button:is(:active,:focus-visible,:hover){background:#f9e6c8ec;color:#24192b}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}.khong-gian-3d *{scroll-behavior:auto!important}}
+
+/* Lớp giao diện không gian 3D */
+.khong-gian-3d #veil{align-items:center;padding:0;background:#060812}
+.khong-gian-3d #veil[hidden]{display:none}
+.khong-gian-3d #chapter,.khong-gian-3d:not(.dang-xem-huong-dan) #hint,.khong-gian-3d:not(.dang-mo-menu) #fullscreenMenu{display:none}
+.khong-gian-3d #begin{border-radius:999px;letter-spacing:.06em;padding:13px 30px;background:#f8e8d8;color:#201b2c;border:0;outline:0;box-shadow:0 0 40px #edcc9936}
+.khong-gian-3d #begin:focus-visible{outline:2px solid #fff4df;outline-offset:6px}
+.khong-gian-3d.dang-mo-menu #veil{background:#080b15da}
+.khong-gian-3d.dang-mo-menu #hud{z-index:4}
+
+/* Koh Revelation — Bảng điều khiển & tài khoản đám mây */
+body.khong-gian-3d #veil:not([hidden]){
+ z-index:12;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+ padding:max(18px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+ overflow-y:auto;overscroll-behavior:contain;color:#fff6e8;isolation:isolate;
+ background:radial-gradient(ellipse 60% 55% at 50% 51%,#080f23e8,#0a1320a1 57%,transparent 94%),linear-gradient(180deg,#070d1bdb,#1b2136ad 52%,#070e1fdd);
+ font:400 13px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.02em;
+}
+#veil:before,#veil:after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none}
+#veil:before{background:radial-gradient(ellipse 53% 61% at 8% 75%,#678aa02e,transparent),radial-gradient(ellipse 49% 58% at 90% 33%,#ce905826,transparent),linear-gradient(158deg,transparent 31%,#b5d9ff08 32%,transparent 51%)}
+#veil:after{background-image:radial-gradient(circle,#d2daedaa .5px,transparent 1px),radial-gradient(circle,#e7c49b66 .7px,transparent 1.2px);background-size:201px 137px,323px 229px;background-position:13px 63px,74px 40px;mask-image:linear-gradient(90deg,#000,transparent 43% 57%,#000)}
+#veil .bang-cai-dat{margin:auto;width:min(440px,100%);text-shadow:0 2px 14px #040813c2}
+#veil .sigil{display:flex;align-items:center;justify-content:center;gap:6px;color:#f8dcb0;filter:drop-shadow(0 0 13px #eda16c68)}
+#veil .sigil:before,#veil .sigil:after{content:'';width:68px;height:1px;background:linear-gradient(90deg,transparent,#fad9a25e)}
+#veil .sigil:after{transform:rotate(180deg)}
+#veil .ten-tro-choi{margin:8px 0 0;font:600 12px/1.4 Georgia,"Times New Roman",serif;letter-spacing:.24em;text-transform:uppercase;color:#f8dcb0e6}
+#veil h2{margin:2px 0 14px;font:normal 20px/1.35 Georgia,"Times New Roman",serif;letter-spacing:.1em}
+#veil button{touch-action:manipulation;letter-spacing:.02em}
+#veil [hidden],body.khong-gian-3d #pause[hidden],#captureHint[hidden],#accBadge[hidden]{display:none!important}
+
+/* Khung tài khoản & đồng bộ máy chủ */
+.khung-tai-khoan{
+  margin:0 0 14px;padding:12px 14px;text-align:left;
+  border:1px solid #f8dcb038;border-radius:12px;
+  background:linear-gradient(160deg,#0f1c30c8,#091221dc);
+  box-shadow:0 6px 24px #02061170,inset 0 1px 0 #fff4dc14;
+}
+.acc-header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.acc-title{font-size:12px;font-weight:600;letter-spacing:.06em;color:#f8dcb0;text-transform:uppercase}
+.acc-tabs{display:flex;border:1px solid #f8dcb033;border-radius:99px;padding:2px;gap:2px}
+.acc-tabs button{border:0;border-radius:99px;background:transparent;color:#d6deea;padding:4px 10px;font-size:11px;min-height:26px}
+.acc-tabs button[aria-selected=true]{background:#fbe5c7;color:#141824;font-weight:600}
+.acc-form{display:grid;gap:8px}
+.acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acc-field{display:grid;gap:3px}
+.acc-field span{font-size:11px;color:#d7e0ec}
+.acc-field input{
+  width:100%;min-height:36px;padding:6px 10px;border-radius:8px;
+  border:1px solid #f8dcb038;background:#07101ecc;color:#fff8ec;font-size:13px;
+}
+.acc-field input:focus{outline:1px solid #f8dcb0;border-color:#f8dcb0}
+.acc-submit-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:2px}
+.acc-btn-primary{
+  border:1px solid #ffecc699;border-radius:8px;padding:7px 14px;min-height:36px;
+  background:linear-gradient(112deg,#e9c89d,#fcedd1);color:#141a26;font-weight:600;font-size:12px;
+}
+.acc-btn-primary:hover{background:#fff4db;color:#141a26}
+.acc-btn-ghost{
+  border:1px solid #f8dcb042;border-radius:8px;padding:6px 10px;min-height:32px;
+  background:#111d3099;color:#f6ebd9;font-size:11px;
+}
+.acc-btn-ghost:hover{background:#f8dcb0;color:#151a26}
+.acc-user-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.acc-user-name{font-size:14px;font-weight:600;color:#fff6e5}
+.acc-user-handle{font-size:11px;color:#b8c7dc;margin-left:6px}
+.acc-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.acc-progress{margin-top:6px;font-size:11.5px;color:#e4ecf7;line-height:1.45}
+.acc-sync{margin-top:6px;font-size:11px;color:#b9d4b5}
+.acc-sync[data-state=error]{color:#ffbeb8}
+.acc-error{margin-top:6px;font-size:11.5px;color:#ffb4ae}
+
+/* Huy hiệu tài khoản góc dưới trái khi đang chơi trên máy tính */
+#accBadge{
+  position:fixed;left:max(14px,env(safe-area-inset-left));top:max(16px,env(safe-area-inset-top));
+  margin-left:48px;z-index:5;padding:5px 11px;border-radius:99px;
+  background:#0a1324b8;border:1px solid #f8dcb042;color:#f8e6c6;
+  font-size:11px;pointer-events:none;user-select:none;
+}
+body.dang-mo-menu #accBadge,body:not(.da-bat-dau) #accBadge,body[data-ket-thuc] #accBadge{display:none!important}
+
+#veil .setting-row,#veil .slider{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#veil .display-line{padding-top:12px;border-top:1px solid #f9ede137;flex-wrap:wrap;row-gap:8px}
+#veil .display-line>span{font-size:13px;white-space:nowrap}
+#qualityOptions{display:flex;border:1px solid #eee2d62b;border-radius:99px;padding:2px;gap:2px}
+#qualityOptions button{border:0;border-radius:99px;color:#fcfaf3da;background:transparent;min-height:34px;padding:0 11px;font-size:12px;white-space:nowrap}
+#qualityOptions button[aria-pressed=true]{background:#fbe5c7;color:#191623;font-weight:600;box-shadow:0 0 12px #ebb87e27}
+#qualityOptions button:hover:not([aria-pressed=true]){background:#fff2}
+#veil .switches{margin:6px 0 8px;padding-bottom:6px;border-bottom:1px solid #f9ede124}
+#veil #fullscreenMenu,#veil #mute{position:static;display:flex;align-items:center;gap:9px;background:none;backdrop-filter:none;color:inherit;border:none;padding:6px 0;font-size:13px;min-height:38px}
+#veil #mute{margin-left:auto}
+#veil #fullscreenMenu:before{content:'';width:14px;height:12px;flex-shrink:0;background:linear-gradient(currentColor 0 0) left top/5px 1px,linear-gradient(currentColor 0 0) right top/5px 1px,linear-gradient(currentColor 0 0) left bottom/5px 1px,linear-gradient(currentColor 0 0) right bottom/5px 1px,linear-gradient(currentColor 0 0) left top/1px 4px,linear-gradient(currentColor 0 0) right top/1px 4px,linear-gradient(currentColor 0 0) left bottom/1px 4px,linear-gradient(currentColor 0 0) right bottom/1px 4px;background-repeat:no-repeat}
+#veil #mute:before{content:'';border-radius:50%;width:7px;height:7px;flex-shrink:0;background:#ffda93;box-shadow:0 0 9px #ffcd79bd}
+#veil #mute[aria-pressed=true]:before{background:transparent;box-shadow:none;outline:1px solid #e8dfd6a6}
+#veil .slider{font-size:13px;line-height:1.3;min-height:36px}
+#veil .slider label{text-align:left;width:10.6em;flex-shrink:0;letter-spacing:.01em}
+#veil .slider input{margin:0;flex:1;min-width:60px;height:34px;appearance:none;background:none;accent-color:#ffe1ab;cursor:pointer}
+#veil .slider input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(to right,#e7cfa9 var(--mix),#b2bdcb5e var(--mix))}
+#veil .slider input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border:1px solid #fff2d4;background:#ffdfb1;border-radius:50%;margin-top:-6px;box-shadow:0 0 12px #f5bc8136}
+#veil .slider input::-moz-range-track{height:2px;background:linear-gradient(to right,#e7cfa9 var(--mix),#b2bdcb5e var(--mix))}
+#veil .slider input::-moz-range-thumb{width:12px;height:12px;border-radius:50%;border:1px solid #fff2d4;background:#ffdfb1}
+#veil .slider output{color:#fcdfba;letter-spacing:.03em;font-size:12px;font-variant-numeric:tabular-nums;width:3.4em;text-align:right;flex-shrink:0}
+#veil .quietMix input{opacity:.58}
+#instructions{margin:10px 0 16px;border-top:1px solid #f9ede12b;padding-top:12px;color:#e3e6ed;font-size:11.5px;line-height:1.7;letter-spacing:.01em;text-wrap:balance}
+body.khong-gian-3d #veil #begin{min-width:210px;min-height:46px;color:#101924;background:linear-gradient(112deg,#edcda6,#fff0d3,#f3d8b8);font:600 16px/1.2 Georgia,"Times New Roman",serif;padding:12px 24px;letter-spacing:.05em;box-shadow:0 0 38px #ffdd9920;border:1px solid #fff3dbbd}
+body.khong-gian-3d #veil #begin:hover{background:#fff4db;box-shadow:0 0 30px #ffbb8855}
+#veil #begin:disabled{opacity:.7;cursor:wait;font-size:0!important}
+#veil #begin:disabled::before{display:inline!important;content:"Đang chuẩn bị…";font:500 14px/1.3 system-ui,-apple-system,sans-serif;background:transparent;margin:0;letter-spacing:.03em}
+#veil:has(#fatal:not(:empty)) #begin:disabled{display:none}
+#luuY{margin:14px auto 0;max-width:390px;font-size:11px;line-height:1.55;color:#cbd5e1b8;letter-spacing:.01em}
+#veil :is(input,button,a,summary):focus-visible,body.khong-gian-3d #pause:focus-visible{outline:2px solid #ffedc6;outline-offset:3px}
+
+/* Nút mở cài đặt ở góc trên bên trái */
+body.khong-gian-3d #pause{position:fixed;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:grid;place-items:center;width:44px;height:44px;z-index:6;background:radial-gradient(circle,#070f20aa 15%,#070f2066 57%,transparent 59%);color:#fff7e8eb;border:none;border-radius:50%;padding:0;pointer-events:auto}
+body.khong-gian-3d #pause:hover{color:#ffe1af}
+#captureHint{position:fixed;left:50%;transform:translateX(-50%);bottom:max(7vh,env(safe-area-inset-bottom));white-space:nowrap;font-size:12px;color:#fff5e8;background:#0b1129c4;border:1px solid #f9d89540;border-radius:18px;padding:8px 16px;z-index:3;pointer-events:none}
+body.khong-gian-3d #touch .dpad{left:max(16px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));gap:4px}
+body.khong-gian-3d #touch button{border:1px solid #fff6da5c;border-radius:24px;text-shadow:0 0 4px #1e2839;user-select:none}
+
+/* Nút cảm ứng chạm ký ức */
+body #memoryTouch.touch-dialogue{
+  --dialogue-gold:#f8dba3;--dialogue-ink:#101928;
+  width:78px;height:68px;display:grid;grid-template-rows:46px 18px;gap:2px;align-content:center;justify-items:center;
+  background:none;border:none;border-radius:14px;box-shadow:none;color:#fff4dc;animation:none;
+}
+#memoryTouch.touch-dialogue[hidden]{display:none!important}
+body #memoryTouch.touch-dialogue::before,body #memoryTouch.touch-dialogue::after{content:none}
+#memoryTouch.touch-dialogue .dialogue-medallion{width:46px;height:46px;pointer-events:none;filter:drop-shadow(0 3px 5px #0609149c)}
+#memoryTouch.touch-dialogue .dialogue-caption{
+  background:var(--dialogue-ink);padding:1px 8px;border-radius:9px;border:1px solid #f8dba373;
+  font:600 10px/15px system-ui,-apple-system,sans-serif;letter-spacing:.06em;pointer-events:none;
+}
+#memoryTouch.touch-dialogue:active .dialogue-medallion{transform:scale(.9)}
+#memoryTouch.touch-dialogue:active .dialogue-caption{color:var(--dialogue-ink);background:var(--dialogue-gold)}
+
+/* Tối ưu riêng cho thiết bị cảm ứng (iPhone 15 Pro Max, iPad Gen 10) */
+@media(pointer:coarse){
+  body.khong-gian-3d:not(.da-bat-dau) #gameCanvas,body.khong-gian-3d.dang-mo-menu #gameCanvas{visibility:hidden}
+  body.khong-gian-3d #veil:not([hidden]){background:radial-gradient(ellipse 66% 61% at 8% 76%,#263848 0%,transparent 100%),radial-gradient(ellipse 56% 75% at 99% 28%,#3b2a32,transparent 90%),linear-gradient(180deg,#080f20,#141c32 53%,#09101d)}
+  #veil:before,#veil:after{display:none}
+  #veil .sigil{filter:none}
+  #veil button{transition:none}
+}
+@media(max-width:440px){
+  .acc-grid{grid-template-columns:1fr}
+  #veil .display-line{justify-content:center}
+  #veil .display-line>span{width:100%;text-align:center;margin-bottom:2px}
+  #qualityOptions{width:100%;justify-content:space-between}
+  #qualityOptions button{flex:1;padding:0 6px;font-size:12px}
+  #veil .slider label{width:9.2em;font-size:12px}
+  #veil .slider output{font-size:11px;width:3.2em}
+  #instructions{font-size:11px}
+}
+@media(max-height:600px){
+  body.khong-gian-3d #veil:not([hidden]){padding-top:10px;padding-bottom:8px}
+  #veil .sigil{display:none}
+  #veil h2{margin:0 0 8px;font-size:17px}
+  .khung-tai-khoan{padding:10px 12px;margin-bottom:10px}
+  #veil .slider{min-height:30px}
+  #veil .slider input{height:28px}
+  #instructions{margin:6px 0 10px;padding-top:8px}
+  #luuY{margin-top:8px;font-size:10px}
+}
+body[data-ket-thuc] #pause{visibility:hidden}
+
+/* Bản đồ lộ trình góc trên bên phải */
+#routeMap{
+ --route-ink:#091421;--route-gold:#f9d895;--route-paper:#ecf4fc;
+ position:fixed;top:max(12px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+ z-index:2;width:118px;padding:7px 8px 8px;box-sizing:border-box;
+ display:grid;justify-items:center;gap:3px;overflow:hidden;pointer-events:none;user-select:none;
+ border:1px solid #f9d89555;border-radius:13px;
+ color:var(--route-paper);
+ background:linear-gradient(161deg,#13273aea,var(--route-ink) 88%);
+ box-shadow:0 3px 15px #03081160,inset 0 0 0 2px #07142048;
+ font-family:system-ui,-apple-system,sans-serif;
+}
+#routeMap[hidden],body.dang-mo-menu #routeMap,body[data-ket-thuc] #routeMap{display:none!important}
+#routeMap svg{display:block;width:100%;height:auto;max-height:105px;overflow:visible}
+#routeMap .route-grid{fill:none;stroke:#aac9df3c;stroke-width:.65}
+#routeMap .route-halo{fill:var(--route-gold);fill-opacity:.11;stroke:var(--route-gold);stroke-opacity:.4;stroke-width:.8}
+#routeMap .route-track{fill:none;stroke:#ccddedb2;stroke-width:1.15;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:2 3.4}
+#routeMap .route-crack{fill:none;stroke:var(--route-gold);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#routeMap .route-core{display:none;fill:var(--route-gold);stroke:#ffecc6;stroke-width:1}
+#routeMap.final-route .route-crack{display:none}
+#routeMap.final-route .route-core{display:inline}
+#routeMap.near-route .route-halo{fill-opacity:.24;stroke-opacity:.9}
+#routeMap .route-you{fill:#e7fbff;stroke:#19263a;stroke-width:1.15;stroke-linejoin:round}
+#routeTarget{font-size:11px;line-height:1.25;font-weight:600;text-align:center;color:var(--route-gold)}
+#routeDistance{font-size:11px;line-height:1.25;letter-spacing:.05em;font-variant-numeric:tabular-nums}
+#routeMap .route-steps{display:flex;align-items:center;justify-content:center;gap:5px;padding:1px 0 2px}
+#routeMap .route-step{width:4px;height:4px;background:#8496a7;border-radius:50%}
+#routeMap .route-step.current{background:var(--route-gold);outline:1px solid #f9d89588;outline-offset:2px}
+#routeMap .route-step.visited{background:#c8dff5}
+@media(max-width:640px),(pointer:coarse){
+ #routeMap{width:102px;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));padding:6px 7px 7px}
+ #routeMap svg{max-height:82px}
+ #routeTarget{font-size:10px}
+}
+@media(max-height:420px) and (orientation:landscape){
+ #routeMap{width:84px;padding:4px 5px 5px;gap:2px}
+ #routeMap svg{max-height:56px}
+ #routeTarget,#routeDistance{font-size:9.5px}
+}
+</style>
+</head>
+<body class="khong-gian-3d">
+<button type="button" id="pause" aria-label="Mở cài đặt" title="Cài đặt (Esc)" aria-keyshortcuts="Escape" hidden>
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
+    <path d="M9.8 2.4h4.4l.5 2.5 1.9.8 2.1-1.4 3 3-1.4 2.1.8 1.9 2.5.5v4.4l-2.5.5-.8 1.9 1.4 2.1-3 3-2.1-1.4-1.9.8-.5 2.5H9.8l-.5-2.5-1.9-.8-2.1 1.4-3-3 1.4-2.1-.8-1.9-2.5-.5v-4.4l2.5-.5.8-1.9-1.4-2.1 3-3 2.1 1.4 1.9-.8z" transform="translate(2.4 .8) scale(.8)"/>
+    <circle cx="12" cy="12" r="3.7"/>
+  </svg>
+</button>
+<span id="accBadge" hidden></span>
+<span id="captureHint" hidden>Nhấp chuột để khoá lại góc nhìn</span>
+
+<div id="hud" hidden>
+  <div id="chapter"><strong id="world">Thực tại</strong></div>
+  <div id="hint"><span id="meter"><i id="fill"></i></span></div>
+</div>
+
+<div id="touch" hidden>
+  <div class="dpad">
+    <i></i><button data-key="KeyW" aria-label="Tiến lên">↑</button><i></i>
+    <button data-key="KeyA" aria-label="Sang trái">←</button>
+    <button data-key="KeyS" aria-label="Lùi lại">↓</button>
+    <button data-key="KeyD" aria-label="Sang phải">→</button>
+  </div>
+</div>
+
+<aside id="routeMap" aria-label="Vị trí hiện tại và điểm đến" hidden>
+  <svg viewBox="0 0 98 110" aria-hidden="true" focusable="false">
+    <path class="route-grid" d="M49 5V105M12 55H86M49 15L78 55 49 95 20 55Z"/>
+    <circle class="route-grid" cx="49" cy="55" r="30"/>
+    <circle class="route-grid" cx="49" cy="55" r="18"/>
+    <polyline id="routeLine" class="route-track"/>
+    <g id="routeGoal">
+      <circle class="route-halo" r="8"/>
+      <path class="route-crack" d="m1-5-4 5h5l-3 5"/>
+      <circle class="route-core" r="3.8"/>
+    </g>
+    <g id="routePlayer"><path class="route-you" d="M0-6 4.8 5 0 2.8-4.8 5Z"/></g>
+  </svg>
+  <div id="routeTarget">Khu vực kế tiếp</div>
+  <div id="routeDistance"></div>
+  <div class="route-steps" aria-hidden="true">
+    <i class="route-step"></i><i class="route-step"></i><i class="route-step"></i><i class="route-step"></i>
+  </div>
+</aside>
+
+<section id="veil" role="dialog" aria-modal="true" aria-labelledby="settingsHead">
+  <div class="bang-cai-dat">
+    <div class="sigil">
+      <svg aria-hidden="true" viewBox="0 0 88 50" width="88" height="50" fill="none">
+        <g stroke="currentColor" stroke-width=".7">
+          <ellipse cx="44" cy="24" rx="36" ry="8.5" transform="rotate(-19 44 24)" stroke-opacity=".72"/>
+          <path d="M30 30A15 15 0 1 1 34 35M7 36h-.1M38 9v-3M44 6V1M44 48v-5"/>
+          <circle cx="23" cy="24" r="1.65" fill="currentColor"/>
+          <circle cx="44" cy="24" r="11" stroke-dasharray="1 3" stroke-opacity=".6"/>
+        </g>
+        <path fill="currentColor" d="M44 14c.6 8 1 9 8 10-7 .8-7.4 2-8 10-.6-8-1-9.2-8-10 7-1 7.4-2 8-10"/>
+      </svg>
+    </div>
+    <p class="ten-tro-choi">Koh Revelation</p>
+    <h2 id="settingsHead">Cài đặt</h2>
+
+    <!-- Khung tài khoản & lưu tiến độ máy chủ -->
+    <div class="khung-tai-khoan" aria-label="Tài khoản lưu tiến độ máy chủ">
+      <div id="accLoggedOut">
+        <div class="acc-header">
+          <span class="acc-title">Tài khoản lưu tiến độ</span>
+          <div class="acc-tabs" role="tablist">
+            <button type="button" id="tabLogin" role="tab" aria-selected="true">Đăng nhập</button>
+            <button type="button" id="tabRegister" role="tab" aria-selected="false">Đăng ký</button>
+          </div>
+        </div>
+
+        <form id="formLogin" class="acc-form" autocomplete="on">
+          <div class="acc-grid">
+            <label class="acc-field">
+              <span>Tên đăng nhập</span>
+              <input id="loginUser" name="username" type="text" autocomplete="username" placeholder="vd: hiep_koh" required>
+            </label>
+            <label class="acc-field">
+              <span>Mật khẩu</span>
+              <input id="loginPass" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required>
+            </label>
+          </div>
+          <div class="acc-submit-row">
+            <button type="submit" id="btnLoginSubmit" class="acc-btn-primary">Đăng nhập &amp; tải tiến độ</button>
+          </div>
+        </form>
+
+        <form id="formRegister" class="acc-form" autocomplete="off" hidden>
+          <div class="acc-grid">
+            <label class="acc-field">
+              <span>Tên đăng nhập</span>
+              <input id="regUser" name="username" type="text" placeholder="3–24 ký tự (a-z, 0-9, _)" required>
+            </label>
+            <label class="acc-field">
+              <span>Tên hiển thị</span>
+              <input id="regDisplay" name="displayName" type="text" placeholder="Tên trong trò chơi">
+            </label>
+          </div>
+          <label class="acc-field">
+            <span>Mật khẩu (tối thiểu 6 ký tự)</span>
+            <input id="regPass" name="password" type="password" autocomplete="new-password" placeholder="••••••••" required>
+          </label>
+          <div class="acc-submit-row">
+            <button type="submit" id="btnRegSubmit" class="acc-btn-primary">Tạo tài khoản mới</button>
+          </div>
+        </form>
+      </div>
+
+      <div id="accLoggedIn" hidden>
+        <div class="acc-user-bar">
+          <div>
+            <span class="acc-user-name" id="accDisplayName"></span>
+            <span class="acc-user-handle" id="accUsername"></span>
+          </div>
+          <button type="button" id="btnLogout" class="acc-btn-ghost">Đăng xuất</button>
+        </div>
+        <div class="acc-progress" id="accProgressSummary"></div>
+        <div class="acc-actions">
+          <button type="button" id="btnSaveNow" class="acc-btn-primary">Lưu tiến độ ngay</button>
+          <button type="button" id="btnResetProgress" class="acc-btn-ghost">Chơi lại từ đầu</button>
+        </div>
+      </div>
+
+      <div class="acc-error" id="accError" role="alert" hidden></div>
+      <div class="acc-sync" id="accSyncStatus">Đang kiểm tra kết nối máy chủ…</div>
+    </div>
+
+    <div class="setting-row display-line">
+      <span>Chất lượng</span>
+      <div id="qualityOptions" role="group" aria-label="Chất lượng hình ảnh">
+        <button data-grade="low">Nhẹ</button>
+        <button data-grade="mid">Chuẩn</button>
+        <button data-grade="high">Cao</button>
+        <button data-grade="ultra">Điện ảnh</button>
+      </div>
+      <button id="quality" tabindex="-1" hidden>Chất lượng</button>
+    </div>
+
+    <div class="setting-row switches">
+      <button id="fullscreenMenu" aria-pressed="false">Toàn màn hình</button>
+      <button id="mute" aria-pressed="false" aria-label="Tắt hoặc bật âm thanh">Có tiếng</button>
+    </div>
+
+    <div id="soundSliders">
+      <div class="slider">
+        <label for="volume-master">Âm lượng chung</label>
+        <input type="range" id="volume-master" min="0" max="100" step="1" value="100">
+        <output id="level-master" for="volume-master">100%</output>
+      </div>
+      <div class="slider">
+        <label for="volume-music">Nhạc nền</label>
+        <input type="range" id="volume-music" min="0" max="100" step="1" value="100">
+        <output id="level-music" for="volume-music">100%</output>
+      </div>
+      <div class="slider">
+        <label for="volume-effects">Môi trường &amp; hiệu ứng</label>
+        <input type="range" id="volume-effects" min="0" max="100" step="1" value="100">
+        <output id="level-effects" for="volume-effects">100%</output>
+      </div>
+    </div>
+
+    <div id="instructions"></div>
+    <button id="begin" disabled>Bắt đầu</button>
+    <p id="status" role="status"></p>
+    <p id="fatal" role="alert"></p>
+    <p id="luuY">Lưu ý: Koh Revelation là trải nghiệm khám phá không gian 3D giả tưởng phục vụ nghiên cứu nội bộ; hình thái thiên văn và vật lý ánh sáng được đơn giản hoá cho trình duyệt.</p>
+  </div>
+</section>
+
+<script src="./tro-choi.js" defer></script>
+<script src="./tai-khoan.js" defer></script>
+</body>
+</html>

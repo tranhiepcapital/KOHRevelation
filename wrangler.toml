@@ -1,0 +1,13 @@
+# Cấu hình triển khai Cloudflare Pages + cơ sở dữ liệu D1 cho Koh Revelation
+name = "koh-revelation"
+pages_build_output_dir = "."
+compatibility_date = "2025-01-01"
+
+# Khi triển khai trên Cloudflare Pages:
+# 1. Tạo một cơ sở dữ liệu D1 (ví dụ: koh-revelation-db).
+# 2. Trong mục Settings -> Bindings của dự án Cloudflare Pages, gắn D1 database với tên biến (Variable name) là: DB
+# 3. Các bảng users, sessions, saves sẽ tự động được khởi tạo ngay lần gọi API đầu tiên (hoặc chạy tệp schema.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "koh-revelation-db"
+database_id = "00000000-0000-0000-0000-000000000000"
