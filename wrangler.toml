@@ -10,4 +10,4 @@ compatibility_date = "2025-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "koh-revelation-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "efe6e358-e995-4388-b1ac-383128842dcb"
